@@ -42,42 +42,67 @@ jobs:
       - name: Verify Toolchain, Keystore & Permissions
         run: |
           set -euo pipefail
+          echo "=== Toolchain Environment ==="
           echo "JAVA_HOME=${JAVA_HOME:-unset}"
           echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
           echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-unset}"
           java -version 2>&1
+
+          if [ -z "${ANDROID_HOME:-}" ] || [ ! -d "${ANDROID_HOME}" ]; then
+            echo "::error::ANDROID_HOME is unset or missing: '${ANDROID_HOME:-}'"
+            exit 1
+          fi
+          if [ -z "${ANDROID_SDK_ROOT:-}" ] || [ ! -d "${ANDROID_SDK_ROOT}" ]; then
+            echo "::error::ANDROID_SDK_ROOT is unset or missing: '${ANDROID_SDK_ROOT:-}'"
+            exit 1
+          fi
+
+          echo "=== Preparing Debug Keystore ==="
           if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
             tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
             echo "Decoded debug.keystore from debug.keystore.base64"
           fi
           if [ ! -f debug.keystore ]; then
-            echo "::error::Missing debug.keystore and debug.keystore.base64 for signingConfigs.debugConfig"
+            echo "debug.keystore not present in git checkout; generating standard Android debug keystore..."
+            keytool -genkeypair \
+              -keystore debug.keystore \
+              -storetype PKCS12 \
+              -alias androiddebugkey \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass android \
+              -keypass android \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          keytool -list -keystore debug.keystore -storepass android >/dev/null
+          echo "Verified debug.keystore (alias: androiddebugkey)"
+
+          echo "=== Verifying Gradle & Permissions ==="
+          chmod +x .github/scripts/setup-android-sdk.sh
+          if [ -f ./gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x ./gradlew
+            GRADLE_CMD="./gradlew"
+          elif command -v gradle >/dev/null 2>&1; then
+            GRADLE_CMD="gradle"
+          else
+            echo "::error::Neither a complete Gradle Wrapper (./gradlew + gradle/wrapper/gradle-wrapper.jar) nor 'gradle' on PATH was found."
             exit 1
           fi
-          if [ -f ./gradlew ]; then
-            chmod +x ./gradlew
-            ./gradlew --version
-          else
-            gradle --version
-          fi
+          echo "GRADLE_CMD=$GRADLE_CMD" >> "$GITHUB_ENV"
+          "$GRADLE_CMD" --version
+          "$GRADLE_CMD" :app:help --task assembleDebug >/dev/null
+          echo "Gradle verification passed using $GRADLE_CMD"
 
       - name: Run Unit Tests
         run: |
           set -euo pipefail
-          if [ -f ./gradlew ]; then
-            ./gradlew :app:testDebugUnitTest --stacktrace
-          else
-            gradle :app:testDebugUnitTest --stacktrace
-          fi
+          "$GRADLE_CMD" :app:testDebugUnitTest --stacktrace
 
       - name: Build Debug APK
         run: |
           set -euo pipefail
-          if [ -f ./gradlew ]; then
-            ./gradlew :app:assembleDebug --stacktrace
-          else
-            gradle :app:assembleDebug --stacktrace
-          fi
+          "$GRADLE_CMD" :app:assembleDebug --stacktrace
           if [ ! -s app/build/outputs/apk/debug/app-debug.apk ]; then
             echo "::error::Expected Debug APK not found at app/build/outputs/apk/debug/app-debug.apk"
             ls -la app/build/outputs/apk/debug/ || true
@@ -163,12 +188,16 @@ jobs:
           trap 'rm -f "$KEYSTORE_FILE"' EXIT
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_FILE"
           export KEYSTORE_PATH="$KEYSTORE_FILE"
-          if [ -f ./gradlew ]; then
+          if [ -f ./gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             chmod +x ./gradlew
-            ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
+            GRADLE_CMD="./gradlew"
+          elif command -v gradle >/dev/null 2>&1; then
+            GRADLE_CMD="gradle"
           else
-            gradle :app:assembleRelease :app:bundleRelease --stacktrace
+            echo "::error::Neither a complete Gradle Wrapper nor 'gradle' executable is available on PATH."
+            exit 1
           fi
+          "$GRADLE_CMD" :app:assembleRelease :app:bundleRelease --stacktrace
           ls -lh app/build/outputs/apk/release/ app/build/outputs/bundle/release/
 
       - name: Upload Release Failure Reports
