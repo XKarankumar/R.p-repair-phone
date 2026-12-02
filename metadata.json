@@ -1,0 +1,6 @@
+{
+  "name": "R.P Phone Repair",
+  "description": "Shop management, customer ledger (Hisab), billing, and cloud backup app for R.P Phone Repair.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

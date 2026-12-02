@@ -1,0 +1,231 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidServiceType(serviceType) {
+      return serviceType in [
+        'MOBILE_GLASS',
+        'MOBILE_BATTERY',
+        'MOBILE_FOLDER',
+        'DISPLAY',
+        'CHARGING_JACK',
+        'MOBILE_REPAIRING',
+        'SPEAKER',
+        'MIC',
+        'SOFTWARE_REPAIR',
+        'OTHER_ACCESSORIES'
+      ];
+    }
+
+    function isValidPaymentMethod(method) {
+      return method in ['CASH', 'UPI', 'CARD', 'OTHER'];
+    }
+
+    function isValidShopProfile(data, userId) {
+      return data.userId == userId &&
+             data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 80 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             data.registeredMobile is string && data.registeredMobile.size() <= 20 &&
+             data.mobileVerified is bool &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('shopAddress' in data) || (data.shopAddress is string && data.shopAddress.size() <= 200)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomer(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.mobile is string && data.mobile.size() >= 6 && data.mobile.size() <= 15 &&
+             (!('altMobile' in data) || (data.altMobile is string && data.altMobile.size() <= 15)) &&
+             data.mohalla is string && data.mohalla.size() <= 150 &&
+             data.totalBilled is int && data.totalBilled >= 0 && data.totalBilled <= 1000000000 &&
+             data.totalPaid is int && data.totalPaid >= 0 && data.totalPaid <= 1000000000 &&
+             data.outstandingBalance is int && data.outstandingBalance >= -100000000 && data.outstandingBalance <= 1000000000 &&
+             data.softDeleted is bool &&
+             (!('deletedAt' in data) || isValidTimestamp(data.deletedAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBill(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.customerId) &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+             data.customerMobile is string && data.customerMobile.size() >= 6 && data.customerMobile.size() <= 15 &&
+             isValidServiceType(data.serviceType) &&
+             data.serviceTitle is string && data.serviceTitle.size() >= 1 && data.serviceTitle.size() <= 100 &&
+             (!('deviceModel' in data) || (data.deviceModel is string && data.deviceModel.size() <= 80)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             data.totalAmount is int && data.totalAmount > 0 && data.totalAmount <= 10000000 &&
+             data.paidAmount is int && data.paidAmount >= 0 && data.paidAmount <= data.totalAmount &&
+             data.remainingAmount is int && data.remainingAmount >= 0 && data.remainingAmount <= data.totalAmount &&
+             data.paidAmount + data.remainingAmount == data.totalAmount &&
+             data.clientRequestId is string && data.clientRequestId.size() >= 1 && data.clientRequestId.size() <= 64 &&
+             data.billDateMillis is int && data.billDateMillis >= 0 &&
+             data.softDeleted is bool &&
+             (!('deletedAt' in data) || isValidTimestamp(data.deletedAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPayment(data, userId) {
+      return data.userId == userId &&
+             isValidId(data.customerId) &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+             data.customerMobile is string && data.customerMobile.size() >= 6 && data.customerMobile.size() <= 15 &&
+             (!('billId' in data) || isValidId(data.billId)) &&
+             data.amount is int && data.amount > 0 && data.amount <= 10000000 &&
+             isValidPaymentMethod(data.paymentMethod) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 200)) &&
+             data.clientRequestId is string && data.clientRequestId.size() >= 1 && data.clientRequestId.size() <= 64 &&
+             data.paymentDateMillis is int && data.paymentDateMillis >= 0 &&
+             data.softDeleted is bool &&
+             (!('deletedAt' in data) || isValidTimestamp(data.deletedAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'shopName', 'ownerName', 'registeredMobile', 'mobileVerified', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'shopName', 'ownerName', 'registeredMobile', 'mobileVerified', 'email', 'shopAddress', 'createdAt', 'updatedAt']) &&
+                       isValidShopProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidShopProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['shopName', 'ownerName', 'registeredMobile', 'mobileVerified', 'email', 'shopAddress', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /customers/{customerId} {
+        allow get: if isOwner(userId) && isValidId(customerId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(customerId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'mobile', 'mohalla', 'totalBilled', 'totalPaid', 'outstandingBalance', 'softDeleted', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'mobile', 'altMobile', 'mohalla', 'totalBilled', 'totalPaid', 'outstandingBalance', 'softDeleted', 'deletedAt', 'createdAt', 'updatedAt']) &&
+                         isValidCustomer(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(customerId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidCustomer(incoming(), userId) &&
+                         (
+                           // Action: Edit customer profile
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mobile', 'altMobile', 'mohalla', 'updatedAt']) ||
+                           // Action: Ledger summary update from bill/payment
+                           incoming().diff(existing()).affectedKeys().hasOnly(['totalBilled', 'totalPaid', 'outstandingBalance', 'updatedAt']) ||
+                           // Action: Soft delete or restore (and optional full restore merge)
+                           incoming().diff(existing()).affectedKeys().hasOnly(['softDeleted', 'deletedAt', 'updatedAt']) ||
+                           // Action: JSON backup restore overwrite
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mobile', 'altMobile', 'mohalla', 'totalBilled', 'totalPaid', 'outstandingBalance', 'softDeleted', 'deletedAt', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(customerId) && existing().softDeleted == true;
+      }
+
+      match /bills/{billId} {
+        allow get: if isOwner(userId) && isValidId(billId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(billId) &&
+                         incoming().keys().hasAll(['userId', 'customerId', 'customerName', 'customerMobile', 'serviceType', 'serviceTitle', 'totalAmount', 'paidAmount', 'remainingAmount', 'clientRequestId', 'billDateMillis', 'softDeleted', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'customerId', 'customerName', 'customerMobile', 'serviceType', 'serviceTitle', 'deviceModel', 'notes', 'totalAmount', 'paidAmount', 'remainingAmount', 'clientRequestId', 'billDateMillis', 'softDeleted', 'deletedAt', 'createdAt', 'updatedAt']) &&
+                         isValidBill(incoming(), userId) &&
+                         (
+                           exists(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId)) ||
+                           existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId))
+                         );
+
+        allow update: if isOwner(userId) &&
+                         isValidId(billId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().customerId == existing().customerId &&
+                         incoming().clientRequestId == existing().clientRequestId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidBill(incoming(), userId) &&
+                         (
+                           // Action: Apply payment toward bill
+                           incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'remainingAmount', 'updatedAt']) ||
+                           // Action: Soft delete or restore
+                           incoming().diff(existing()).affectedKeys().hasOnly(['softDeleted', 'deletedAt', 'updatedAt']) ||
+                           // Action: Edit repair notes / device model / restore backup
+                           incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'customerMobile', 'serviceType', 'serviceTitle', 'deviceModel', 'notes', 'totalAmount', 'paidAmount', 'remainingAmount', 'billDateMillis', 'softDeleted', 'deletedAt', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(billId) && existing().softDeleted == true;
+      }
+
+      match /payments/{paymentId} {
+        allow get: if isOwner(userId) && isValidId(paymentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(paymentId) &&
+                         incoming().keys().hasAll(['userId', 'customerId', 'customerName', 'customerMobile', 'amount', 'paymentMethod', 'clientRequestId', 'paymentDateMillis', 'softDeleted', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'customerId', 'customerName', 'customerMobile', 'billId', 'amount', 'paymentMethod', 'notes', 'clientRequestId', 'paymentDateMillis', 'softDeleted', 'deletedAt', 'createdAt', 'updatedAt']) &&
+                         isValidPayment(incoming(), userId) &&
+                         (
+                           exists(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId)) ||
+                           existsAfter(/databases/$(database)/documents/users/$(userId)/customers/$(incoming().customerId))
+                         );
+
+        allow update: if isOwner(userId) &&
+                         isValidId(paymentId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().customerId == existing().customerId &&
+                         incoming().clientRequestId == existing().clientRequestId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidPayment(incoming(), userId) &&
+                         (
+                           // Action: Soft delete or restore
+                           incoming().diff(existing()).affectedKeys().hasOnly(['softDeleted', 'deletedAt', 'updatedAt']) ||
+                           // Action: Backup restore
+                           incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'customerMobile', 'billId', 'amount', 'paymentMethod', 'notes', 'paymentDateMillis', 'softDeleted', 'deletedAt', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(paymentId) && existing().softDeleted == true;
+      }
+    }
+  }
+}

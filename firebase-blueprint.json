@@ -1,0 +1,286 @@
+{
+  "entities": {
+    "ShopProfile": {
+      "title": "ShopProfile",
+      "description": "Shop owner profile and verified account metadata stored per authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the shop owner."
+        },
+        "shopName": {
+          "type": "string",
+          "description": "Display name of the repair shop (e.g. R.P Phone Repair)."
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Full name of the shop owner."
+        },
+        "registeredMobile": {
+          "type": "string",
+          "description": "Registered 10-digit or E.164 mobile number for shop identity and recovery."
+        },
+        "mobileVerified": {
+          "type": "boolean",
+          "description": "Whether the registered mobile number has been verified via Firebase Phone Auth."
+        },
+        "email": {
+          "type": "string",
+          "description": "Google account email associated with the shop."
+        },
+        "shopAddress": {
+          "type": "string",
+          "description": "Physical address or mohalla of the shop."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "shopName", "ownerName", "registeredMobile", "mobileVerified", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Repair shop customer profile with contact details, mohalla, and aggregated hisab summary.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Customer full name."
+        },
+        "mobile": {
+          "type": "string",
+          "description": "Primary mobile number."
+        },
+        "altMobile": {
+          "type": "string",
+          "description": "Optional alternative mobile number."
+        },
+        "mohalla": {
+          "type": "string",
+          "description": "Mohalla or street address."
+        },
+        "totalBilled": {
+          "type": "integer",
+          "description": "Cumulative billed amount in INR."
+        },
+        "totalPaid": {
+          "type": "integer",
+          "description": "Cumulative paid amount in INR."
+        },
+        "outstandingBalance": {
+          "type": "integer",
+          "description": "Remaining Udhaar balance in INR."
+        },
+        "softDeleted": {
+          "type": "boolean",
+          "description": "Soft-delete flag for recovery from trash."
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp when moved to trash."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "name", "mobile", "mohalla", "totalBilled", "totalPaid", "outstandingBalance", "softDeleted", "createdAt", "updatedAt"]
+    },
+    "RepairBill": {
+      "title": "RepairBill",
+      "description": "Service bill or repair entry for a customer with automatic paid and remaining Udhaar tracking.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "customerId": {
+          "type": "string",
+          "description": "Reference to customer document ID."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Denormalized customer name."
+        },
+        "customerMobile": {
+          "type": "string",
+          "description": "Denormalized customer mobile."
+        },
+        "serviceType": {
+          "type": "string",
+          "enum": [
+            "MOBILE_GLASS",
+            "MOBILE_BATTERY",
+            "MOBILE_FOLDER",
+            "DISPLAY",
+            "CHARGING_JACK",
+            "MOBILE_REPAIRING",
+            "SPEAKER",
+            "MIC",
+            "SOFTWARE_REPAIR",
+            "OTHER_ACCESSORIES"
+          ],
+          "description": "Standardized repair shop service category."
+        },
+        "serviceTitle": {
+          "type": "string",
+          "description": "Human-readable service title."
+        },
+        "deviceModel": {
+          "type": "string",
+          "description": "Optional phone brand/model."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional repair or accessory details."
+        },
+        "totalAmount": {
+          "type": "integer",
+          "description": "Total bill amount in INR (> 0)."
+        },
+        "paidAmount": {
+          "type": "integer",
+          "description": "Amount paid toward this bill in INR."
+        },
+        "remainingAmount": {
+          "type": "integer",
+          "description": "Remaining Udhaar for this bill in INR."
+        },
+        "clientRequestId": {
+          "type": "string",
+          "description": "Idempotency key preventing duplicate bills."
+        },
+        "billDateMillis": {
+          "type": "integer",
+          "description": "Epoch milliseconds of the bill date."
+        },
+        "softDeleted": {
+          "type": "boolean",
+          "description": "Soft-delete flag for recovery from trash."
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp when moved to trash."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "customerId", "customerName", "customerMobile", "serviceType", "serviceTitle", "totalAmount", "paidAmount", "remainingAmount", "clientRequestId", "billDateMillis", "softDeleted", "createdAt", "updatedAt"]
+    },
+    "CustomerPayment": {
+      "title": "CustomerPayment",
+      "description": "Payment received from a customer either during billing or for Udhaar settlement.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner UID."
+        },
+        "customerId": {
+          "type": "string",
+          "description": "Reference to customer document ID."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Denormalized customer name."
+        },
+        "customerMobile": {
+          "type": "string",
+          "description": "Denormalized customer mobile."
+        },
+        "billId": {
+          "type": "string",
+          "description": "Optional linked bill ID."
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Payment amount received in INR (> 0)."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["CASH", "UPI", "CARD", "OTHER"],
+          "description": "Payment channel."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional payment remarks."
+        },
+        "clientRequestId": {
+          "type": "string",
+          "description": "Idempotency key preventing duplicate payments."
+        },
+        "paymentDateMillis": {
+          "type": "integer",
+          "description": "Epoch milliseconds of payment date."
+        },
+        "softDeleted": {
+          "type": "boolean",
+          "description": "Soft-delete flag for recovery from trash."
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp when moved to trash."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "customerId", "customerName", "customerMobile", "amount", "paymentMethod", "clientRequestId", "paymentDateMillis", "softDeleted", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/ShopProfile" },
+      "description": "Shop owner profile and verified account configuration."
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer directory and ledger summaries for the shop owner."
+    },
+    "/users/{userId}/bills/{billId}": {
+      "schema": { "$ref": "#/entities/RepairBill" },
+      "description": "Repair and accessory bills for the shop owner."
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/CustomerPayment" },
+      "description": "Customer payments and Udhaar collections for the shop owner."
+    }
+  }
+}

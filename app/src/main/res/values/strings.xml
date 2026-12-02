@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">R.P Phone Repair</string>
+    <string name="shop_tagline">Repair Billing, Hisab &amp; Cloud Ledger</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_customers">Customers</string>
+    <string name="nav_services">Services</string>
+    <string name="nav_reports">Reports</string>
+    <string name="cd_shop_hero">R.P Phone Repair workshop illustration</string>
+    <string name="cd_empty_customers">No customers yet illustration</string>
+</resources>
